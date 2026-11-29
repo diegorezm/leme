@@ -8,7 +8,7 @@ Key features:
 - Per-chapter progress, study timer, and reading position remembered per document.
 - Search in the current document and across every document in a session.
 - Export to Anki (TSV), CSV and Markdown with properties and backlinks (Obsidian).
-- Tab sessions per subject (tmux-like), libraries, web pages saved as PDFs.
+- Tab sessions per subject (tmux-like), web pages saved as PDFs.
 - Keyboard-first: command palette (Ctrl+K), optional vim keys, rebindable keys; dark and light themes defined in TOML.
 - Fast: opens thousand-page PDFs instantly, small binary, low memory.
 

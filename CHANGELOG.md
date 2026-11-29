@@ -2,6 +2,30 @@
 
 All notable changes to Leme (called dpdf until 1.1.0). Versions follow [Semantic Versioning](https://semver.org/).
 
+## 2.3.0 — 2026-11-29
+
+### Added
+
+- **Linux releases and installer**: GitHub CI and release pipelines now build
+  Linux (`x86_64`) alongside Windows, shipping `leme-<version>-linux-x64.tar.gz`
+  with `install.sh` (per-user install into `~/.local`, `.desktop` entry, icon,
+  `leme(1)` man page, and `bash`/`zsh`/`fish` completions).
+- **CLI flags and Unix workflow**: `-p/--page` (and `file.pdf:page` syntax,
+  page labels, or law articles), `-q/--search`, `-s/--session`, `-l/--law`,
+  `-w/--new-window`, `-f/--foreground`, URL arguments, and `-` to read PDFs
+  from `stdin`. On Unix, launching from a terminal detaches by default,
+  forwards flags to the running instance over the local socket, and shuts down
+  cleanly on `SIGINT`/`SIGTERM`.
+- **Headless CLI subcommands**: `leme recent`, `leme sessions [NAME]`,
+  `leme export <FILE>` (`md`, `obsidian`, `anki`, `csv`), `leme search <QUERY>`,
+  `leme outline <FILE>`, and `leme completions <bash|zsh|fish>`.
+
+### Removed
+
+- **Libraries**: removed the libraries panel, cover rendering/cache, and
+  `libraries.toml` to keep Leme lean and focused on sessions and reading.
+  Brazilian law shortcuts (`cf 37`, `[aliases]`, Planalto web pages) remain.
+
 ## 2.2.0 — 2026-11-25
 
 ### Added
