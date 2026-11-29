@@ -195,7 +195,7 @@ impl Viewer {
         self.current_page
     }
 
-    pub fn go_to_typed_page(&mut self, window: &AppWindow, text: &str) {
+    pub fn go_to_typed_page(&mut self, window: &AppWindow, text: &str) -> bool {
         let text = text.trim();
         // A label like "iv" or "A-3" wins over a page number.
         let labelled = self
@@ -204,6 +204,9 @@ impl Viewer {
             .position(|label| !label.is_empty() && label.eq_ignore_ascii_case(text));
         if let Some(page) = labelled.or_else(|| nav::parse_page(text, self.page_sizes.len())) {
             self.jump_to_page(window, page);
+            true
+        } else {
+            false
         }
     }
 

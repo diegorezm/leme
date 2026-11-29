@@ -5,7 +5,32 @@ How to install, use, customize, and build leme. For an overview, see the [README
 ## Install
 
 - **Windows:** Download `leme-<version>-setup.exe` (installs per user, no admin needed, optionally adds Leme to "Open with" for PDFs) or the portable `.zip` from [Releases](https://github.com/diegorezm/leme/releases).
-- **Linux (x86_64):** Download `leme-<version>-linux-x64.tar.gz` from [Releases](https://github.com/diegorezm/leme/releases), extract it, and run `./install.sh` (installs into `~/.local`, adds the desktop entry and PDF "Open with"; set `PREFIX=...` to change the target, or run `./install.sh --uninstall` to remove it).
+- **Linux (x86_64):** Download `leme-<version>-linux-x64.tar.gz` from [Releases](https://github.com/diegorezm/leme/releases), extract it, and run `./install.sh` (installs into `~/.local`, adds the desktop entry, PDF "Open with", `leme(1)` man page, and bash/zsh/fish completions; set `PREFIX=...` to change the target, or run `./install.sh --uninstall` to remove it).
+
+## Command line
+
+On Unix, launching Leme from a terminal detaches automatically so your shell is freed right away (pass `-f` / `--foreground` to stay attached). If Leme is already running, targets and options are forwarded to it unless `-w` / `--new-window` is passed.
+
+```sh
+leme book.pdf:42                        # open at page 42 (or -p iv, -p "art. 37")
+leme -s tese book.pdf -q "teorema"      # open in session "tese" and highlight matches
+leme -w a.pdf                           # open a second window (great in tiling WMs)
+leme -l "cf 37"                         # open a Brazilian law shortcut
+man -Tpdf ls | leme -                   # read a PDF from stdin
+```
+
+Headless subcommands run without opening a window and compose cleanly with `fzf`, `rg`, or scripts:
+
+```sh
+leme recent                             # recent document paths (one per line)
+leme "$(leme recent | fzf)"
+leme sessions                           # list sessions (or `leme sessions <name>` for tabs)
+leme -s "$(leme sessions | fzf)"
+leme export book.pdf -f obsidian        # export annotations (md, obsidian, anki, csv) to stdout
+leme search "licitação"                 # search current session (or pass files / -s <session>)
+leme outline book.pdf                   # print the document's outline with page numbers
+leme completions zsh                    # print bash, zsh, or fish completion script
+```
 
 ## Shortcuts
 

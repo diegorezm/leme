@@ -290,4 +290,138 @@ impl App {
         self.clock.reset();
         self.show_study_time(window);
     }
+
+    /// Applies a CLI or single-instance launch request: session, targets,
+    /// initial page/article, and initial search query.
+    pub fn apply_launch(&mut self, window: &AppWindow, req: crate::instance::LaunchRequest) {
+        if let Some(session) = req.session {
+            self.open_or_create_session(window, &session);
+        }
+
+        let mut last_path: Option<PathBuf> = None;
+        let mut last_page: Option<String> = None;
+        let mut opened_async_target = false;
+
+        for target in req.targets {
+            match target {
+                crate::instance::LaunchTarget::File { path, page } => {
+                    last_path = Some(path.clone());
+                    last_page = page;
+                    self.open_path(window, path);
+                }
+                crate::instance::LaunchTarget::Url(url) => {
+                    last_path = None;
+                    last_page = None;
+                    opened_async_target = true;
+                    self.open_page(window, &url);
+                }
+                crate::instance::LaunchTarget::Law(query) => {
+                    last_path = None;
+                    last_page = None;
+                    opened_async_target = true;
+                    self.open_law_query(window, &query);
+                }
+            }
+        }
+
+        let page = last_page.or(req.page);
+        let search = req.search;
+        if page.is_none() && search.is_none() {
+            return;
+        }
+
+        let pending = match &last_path {
+            Some(path) => self.viewer.is_pending(path),
+            None => opened_async_target || self.viewer.page_count() == 0,
+        };
+        if pending {
+            self.pending_launch = Some(PendingLaunch {
+                path: last_path,
+                page,
+                search,
+            });
+        } else {
+            self.apply_navigation(window, page.as_deref(), search.as_deref());
+        }
+    }
+
+    fn open_or_create_session(&mut self, window: &AppWindow, name: &str) {
+        let name = name.trim();
+        if name.is_empty() {
+            return;
+        }
+        let existing = self
+            .viewer
+            .store
+            .sessions
+            .iter()
+            .position(|s| s.name == name)
+            .or_else(|| {
+                self.viewer
+                    .store
+                    .sessions
+                    .iter()
+                    .position(|s| s.name.eq_ignore_ascii_case(name))
+            });
+        match existing {
+            Some(index) => self.switch_session(window, index),
+            None => self.new_session(window, name),
+        }
+    }
+
+    fn open_law_query(&mut self, window: &AppWindow, query: &str) {
+        let Some(entry) = self.law_entries(query).into_iter().next() else {
+            self.flash(window, &trf("Law not found: {}", &[&query]));
+            return;
+        };
+        if let Target::Law { path, url, article } = entry.target {
+            if let Some(article) = article {
+                self.pending_article = Some((path.clone(), url.clone(), article));
+            }
+            match (path, url) {
+                (Some(path), _) => {
+                    if self.active().as_deref() == Some(&path) {
+                        self.show_pending_article();
+                    } else {
+                        self.open_path(window, path);
+                    }
+                }
+                (None, Some(url)) => self.open_page(window, &url),
+                (None, None) => {}
+            }
+        }
+    }
+
+    pub(super) fn apply_navigation(
+        &mut self,
+        window: &AppWindow,
+        page: Option<&str>,
+        search: Option<&str>,
+    ) {
+        if let Some(spec) = page {
+            let spec = spec.trim();
+            if !spec.is_empty() {
+                match crate::nav::parse_article(spec) {
+                    Some(number) => {
+                        self.viewer.find_article(number);
+                        window.set_status(trf("Looking for art. {}…", &[&number]).into());
+                    }
+                    None => {
+                        if !self.viewer.go_to_typed_page(window, spec) {
+                            self.pending_page_label =
+                                Some((self.viewer.doc_gen(), spec.to_owned()));
+                        }
+                    }
+                }
+            }
+        }
+        if let Some(query) = search {
+            let query = query.trim();
+            if !query.is_empty() {
+                self.open_search(window, false);
+                window.set_search_text(query.into());
+                self.viewer.search_edited(window, query);
+            }
+        }
+    }
 }

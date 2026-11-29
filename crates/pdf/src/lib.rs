@@ -261,6 +261,60 @@ impl Worker {
     }
 }
 
+/// One page match returned by headless CLI search.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SearchMatch {
+    pub path: PathBuf,
+    /// Zero-based page index.
+    pub page: usize,
+    pub count: usize,
+    pub snippet: String,
+}
+
+/// Reads a document's outline synchronously (for headless CLI commands).
+pub fn read_outline(path: &std::path::Path) -> Result<Vec<OutlineItem>, String> {
+    let pdfium = bind().map_err(|err| format!("couldn't load PDFium: {err}"))?;
+    let (doc, _) = open(&pdfium, path, None).map_err(|err| format!("{err}"))?;
+    Ok(outline(&doc))
+}
+
+/// Searches `paths` synchronously, streaming matches to `on_hit` and
+/// returning any paths that couldn't be opened.
+pub fn search_documents(
+    paths: &[PathBuf],
+    query: &str,
+    mut on_hit: impl FnMut(SearchMatch),
+) -> Result<Vec<(PathBuf, String)>, String> {
+    let pdfium = bind().map_err(|err| format!("couldn't load PDFium: {err}"))?;
+    let folded: Vec<char> = query.trim().chars().map(fold).collect();
+    let mut failed = Vec::new();
+    if folded.is_empty() {
+        return Ok(failed);
+    }
+    for path in paths {
+        let (doc, sizes) = match open(&pdfium, path, None) {
+            Ok(doc) => doc,
+            Err(err) => {
+                failed.push((path.clone(), err.to_string()));
+                continue;
+            }
+        };
+        for page in 0..sizes.len() {
+            if let Some((count, snippet)) =
+                page_text(&doc, page).and_then(|text| find_in_text(&text, &folded))
+            {
+                on_hit(SearchMatch {
+                    path: path.clone(),
+                    page,
+                    count,
+                    snippet,
+                });
+            }
+        }
+    }
+    Ok(failed)
+}
+
 #[cfg(test)]
 mod tests {
     use std::path::Path;

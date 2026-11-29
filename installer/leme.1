@@ -1,0 +1,147 @@
+.TH LEME 1 "November 2026" "Leme" "User Commands"
+.SH NAME
+leme \- fast, minimal, local-first PDF reader
+.SH SYNOPSIS
+.B leme
+.RI [ OPTIONS ]
+.RI [ FILE [: PAGE ]
+|
+.I URL
+|
+.BR \- ]...
+.br
+.B leme
+.I SUBCOMMAND
+.RI [ ARGS ...]
+.SH DESCRIPTION
+.B Leme
+is a lightweight, keyboard-first desktop PDF reader built with Rust, Slint, and PDFium.
+When another instance of Leme is already running, launching
+.B leme
+forwards files and navigation options over a local Unix socket and returns immediately.
+On Linux and other Unix systems, a fresh launch from a terminal detaches from the calling shell by default (pass
+.B \-f
+or
+.B \-\-foreground
+to stay attached).
+.SH OPTIONS
+.TP
+.BR \-p ", " \-\-page " " \fISPEC\fR
+Jump to a 1-based page number, a page label (such as
+.IR iv ),
+or a Brazilian law article (such as
+.IR "art. 37" ).
+You can also append
+.BI : SPEC
+directly to a PDF filename (e.g.
+.IR book.pdf:42 ).
+.TP
+.BR \-q ", " \-\-search ", " \-\-find " " \fIQUERY\fR
+Open the search panel and highlight matches for
+.IR QUERY .
+.TP
+.BR \-s ", " \-\-session " " \fINAME\fR
+Switch to the named session (creating it if it does not exist) before opening targets.
+.TP
+.BR \-l ", " \-\-law " " \fIQUERY\fR
+Open a Brazilian law shortcut (e.g.
+.IR "cf 37" ,
+.IR "cpc 1015" ,
+.IR clt )
+or a custom alias from
+.IR config.toml .
+.TP
+.BR \-w ", " \-\-new\-window
+Open an independent window instead of forwarding to an existing instance.
+.TP
+.BR \-f ", " \-\-foreground
+Stay attached to the calling terminal instead of detaching (Unix).
+.TP
+.BR \-h ", " \-\-help
+Show usage summary and exit.
+.TP
+.BR \-V ", " \-\-version
+Show version and exit.
+.PP
+Pass
+.B \-
+to read a PDF from standard input.
+Pass
+.B \-\-
+before filenames beginning with
+.BR \- .
+.SH SUBCOMMANDS
+Subcommands run without opening a window and write plain text to standard output.
+.TP
+.B recent
+List recent document paths, one per line.
+.TP
+.BI "sessions " \fR[\fPNAME\fR]\fP
+List session names, or list the open tab paths in session
+.IR NAME .
+.TP
+.BI "export " FILE " " \fR[\fPOPTIONS\fR]\fP
+Export annotations for
+.I FILE
+to standard output (or
+.BR \-o " " \fIOUT\fR).
+Options:
+.BR \-f / \-\-format " " \fImd|obsidian|anki|csv\fR
+(default:
+.IR md ),
+.BR \-\-by\-section ,
+.BR \-\-by\-page ,
+.BR \-c / \-\-color " " \fINAME\fR
+(repeatable or comma-separated),
+.BR \-o / \-\-output " " \fIOUT\fR.
+.TP
+.BI "search " QUERY " " \fR[\fPFILES...\fR]\fP " " \fR[\fP\-s " " SESSION\fR]\fP
+Search text (ignoring case and accents) across
+.I FILES
+or the tabs of the current (or
+.BR \-s )
+session, printing
+.IR path:page:snippet .
+Exits with status 0 if any match is found, 1 otherwise.
+.TP
+.BI "outline " FILE
+Print the document's outline with 1-based page numbers.
+.TP
+.BI "completions " SHELL
+Print a shell completion script for
+.BR bash ,
+.BR zsh ,
+or
+.BR fish .
+.SH EXAMPLES
+.TP
+Open a PDF at page 42 in session \(lqtese\(rq:
+.B leme \-s tese book.pdf:42
+.TP
+Pipe a PDF from standard input:
+.B man \-Tpdf ls | leme \-
+.TP
+Pick a recent PDF with fzf:
+.B leme "$(leme recent | fzf)"
+.TP
+Switch to a session with fzf:
+.B leme \-s "$(leme sessions | fzf)"
+.TP
+Export Obsidian-ready Markdown notes:
+.B leme export book.pdf \-f obsidian > notes.md
+.SH FILES
+.TP
+.I $XDG_CONFIG_HOME/leme/
+Configuration (\fIconfig.toml\fR), custom themes, annotations, libraries, sessions (\fIstate.txt\fR), and study time (\fIstudy.txt\fR). Defaults to
+.IR ~/.config/leme/ .
+.TP
+.I $XDG_CACHE_HOME/leme/
+Temporary cache and piped stdin PDFs. Defaults to
+.IR ~/.cache/leme/ .
+.TP
+.I $XDG_RUNTIME_DIR/leme.sock
+Local Unix socket used for single-instance forwarding.
+.SH SEE ALSO
+.UR https://github.com/diegorezm/leme
+Leme repository and documentation
+.UE

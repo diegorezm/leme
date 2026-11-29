@@ -3,6 +3,7 @@
 
 pub mod annotations;
 pub mod cache;
+pub mod cli;
 pub mod config;
 pub mod export;
 pub mod geometry;

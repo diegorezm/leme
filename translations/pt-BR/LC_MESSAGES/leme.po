@@ -994,3 +994,6 @@ msgstr "Detectando margens da página…"
 
 msgid "No margins to crop"
 msgstr "Nenhuma margem para recortar"
+
+msgid "Law not found: {}"
+msgstr "Lei não encontrada: {}"

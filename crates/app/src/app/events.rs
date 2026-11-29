@@ -33,6 +33,19 @@ impl App {
                         self.show_hit(window, page, &query);
                     }
                 }
+                if let Some(launch) = self.pending_launch.take() {
+                    let matches = launch
+                        .path
+                        .as_deref()
+                        .is_none_or(|p| self.viewer.is_showing(p));
+                    if matches {
+                        self.apply_navigation(
+                            window,
+                            launch.page.as_deref(),
+                            launch.search.as_deref(),
+                        );
+                    }
+                }
             }
             Event::PasswordNeeded {
                 generation,
@@ -60,7 +73,12 @@ impl App {
                 }
             }
             Event::Labels { generation, labels } => {
-                self.viewer.labels_found(window, generation, labels)
+                self.viewer.labels_found(window, generation, labels);
+                if let Some((gen, label)) = self.pending_page_label.take() {
+                    if gen == generation && self.viewer.doc_gen() == generation {
+                        let _ = self.viewer.go_to_typed_page(window, &label);
+                    }
+                }
             }
             Event::Link { generation, target } => {
                 if generation == self.viewer.doc_gen() {
@@ -198,7 +216,9 @@ impl App {
                 self.viewer.find_article(number);
                 window.set_status(trf("Looking for art. {}…", &[&number]).into());
             }
-            None => self.viewer.go_to_typed_page(window, text),
+            None => {
+                let _ = self.viewer.go_to_typed_page(window, text);
+            }
         }
     }
 

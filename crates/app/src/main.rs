@@ -2,6 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod app;
+mod cli;
 mod instance;
 mod titlebar;
 mod viewer;
@@ -111,23 +112,22 @@ pub fn download_update(window: &AppWindow, release: update::Release) {
     });
 }
 
-/// Files from later launches open as tabs here, and the window comes
-/// forward. Without the channel (e.g. no runtime folder) each launch is
-/// simply its own window, as before.
-fn listen_for_launches(window: &AppWindow) {
+/// Files and options from later launches open in this window, and it
+/// comes forward. Without the channel (e.g. no runtime folder) each launch
+/// is simply its own window, as before.
+fn listen_for_launches(window: &AppWindow) -> Option<instance::ListenerGuard> {
     let weak = window.as_weak();
-    let _ = instance::listen(move |paths| {
+    instance::listen(move |request| {
         let weak = weak.clone();
         let _ = slint::invoke_from_event_loop(move || {
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            for path in paths {
-                with_app(|app| app.open_path(&window, path));
-            }
+            with_app(|app| app.apply_launch(&window, request));
             bring_to_front(&window);
         });
-    });
+    })
+    .ok()
 }
 
 fn bring_to_front(window: &AppWindow) {
@@ -142,16 +142,54 @@ fn index(value: i32) -> usize {
     usize::try_from(value).unwrap_or(0)
 }
 
-fn main() -> Result<(), slint::PlatformError> {
-    // `leme file.pdf`, which is also how "Open with" passes files.
-    let paths: Vec<std::path::PathBuf> = std::env::args_os()
-        .skip(1)
-        .map(std::path::PathBuf::from)
-        .map(|p| std::path::absolute(&p).unwrap_or(p))
-        .collect();
-    if instance::forward(&paths) {
-        return Ok(());
+fn main() -> std::process::ExitCode {
+    use std::io::Write;
+    use std::process::ExitCode;
+
+    let cmd = match domain::cli::parse(std::env::args_os().skip(1)) {
+        Ok(cmd) => cmd,
+        Err(err) => {
+            let _ = writeln!(std::io::stderr(), "leme: {err}");
+            return ExitCode::from(2);
+        }
+    };
+
+    let opts = match cmd {
+        domain::cli::Command::Open(opts) => opts,
+        other => return cli::run_subcommand(other),
+    };
+
+    let launch = match cli::prepare_launch(&opts) {
+        Ok(launch) => launch,
+        Err(err) => {
+            let _ = writeln!(std::io::stderr(), "leme: {err}");
+            return ExitCode::FAILURE;
+        }
+    };
+
+    if !opts.new_window && instance::forward(&launch) {
+        return ExitCode::SUCCESS;
     }
+
+    match cli::maybe_detach(&opts, &launch) {
+        Ok(true) => return ExitCode::SUCCESS,
+        Ok(false) => {}
+        Err(err) => {
+            let _ = writeln!(std::io::stderr(), "leme: {err}");
+            return ExitCode::FAILURE;
+        }
+    }
+
+    match run_gui(opts.new_window, launch) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(err) => {
+            let _ = writeln!(std::io::stderr(), "leme: {err}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn run_gui(new_window: bool, launch: instance::LaunchRequest) -> Result<(), slint::PlatformError> {
     config::migrate_legacy_dirs();
     let window = AppWindow::new()?;
 
@@ -174,10 +212,11 @@ fn main() -> Result<(), slint::PlatformError> {
         check_for_update(&window, false);
     }
 
-    for path in paths {
-        with_app(|app| app.open_path(&window, path));
-    }
-    listen_for_launches(&window);
+    with_app(|app| app.apply_launch(&window, launch));
+    let _listener = (!new_window)
+        .then(|| listen_for_launches(&window))
+        .flatten();
+    cli::install_signal_handler();
 
     let weak = window.as_weak();
     window.on_key_pressed(move |text, ctrl, shift, alt| {

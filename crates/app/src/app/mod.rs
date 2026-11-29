@@ -94,6 +94,12 @@ enum Prompt {
     Password(PathBuf),
 }
 
+pub(super) struct PendingLaunch {
+    pub path: Option<PathBuf>,
+    pub page: Option<String>,
+    pub search: Option<String>,
+}
+
 pub struct App {
     viewer: Viewer,
     settings: SettingsWindow,
@@ -140,6 +146,10 @@ pub struct App {
     session_timer: slint::Timer,
     /// A page to show once its document opens, and the query to highlight.
     open_at: Option<(PathBuf, usize, String)>,
+    /// CLI/IPC navigation to apply once the target document opens.
+    pending_launch: Option<PendingLaunch>,
+    /// Page label (e.g. "iv") waiting for `Event::Labels` on `doc_gen`.
+    pending_page_label: Option<(u64, String)>,
 
     palette_entries: Vec<Entry>,
     /// The palette is the "Add to session" panel: no page numbers, and a
@@ -214,6 +224,8 @@ impl App {
             search_hits,
             session_timer: slint::Timer::default(),
             open_at: None,
+            pending_launch: None,
+            pending_page_label: None,
             palette_entries: Vec::new(),
             adding: false,
             palette_shown: Vec::new(),

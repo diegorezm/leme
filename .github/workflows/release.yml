@@ -97,6 +97,7 @@ jobs:
           install -m755 target/release/libpdfium.so "$dir/libpdfium.so"
           install -m755 installer/install.sh "$dir/install.sh"
           install -m644 installer/leme.desktop "$dir/leme.desktop"
+          install -m644 installer/leme.1 "$dir/leme.1"
           install -m644 assets/icon.svg "$dir/icon.svg"
           install -m644 LICENSE README.md "$dir/"
           tar -czf "dist/${name}.tar.gz" -C dist "$name"

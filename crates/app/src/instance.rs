@@ -1,10 +1,11 @@
 //! Single instance: a second launch (e.g. opening a PDF from the file
-//! manager) hands its files to the running Leme and exits, so they open
-//! as tabs in the current session.
+//! manager or terminal) hands its targets and options to the running Leme
+//! and exits, so they open as tabs in the current session.
 //!
 //! The channel is local only: a Unix socket in the user's runtime folder
-//! on Linux, a named pipe on Windows. A message is the absolute paths, one
-//! per line; an empty message just brings the window forward.
+//! on Linux, a named pipe on Windows. Messages are `key=value` lines (plain
+//! absolute paths are also accepted for backward compatibility); an empty
+//! message just brings the window forward.
 
 use std::io::{self, Read, Write};
 use std::path::PathBuf;
@@ -17,10 +18,40 @@ const NAME: &str = if cfg!(debug_assertions) {
     "leme"
 };
 
-/// Sends `paths` to a running instance. True if one received them, in
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct LaunchRequest {
+    pub session: Option<String>,
+    pub page: Option<String>,
+    pub search: Option<String>,
+    pub targets: Vec<LaunchTarget>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum LaunchTarget {
+    File { path: PathBuf, page: Option<String> },
+    Url(String),
+    Law(String),
+}
+
+/// Removes the Unix socket when the primary instance exits cleanly.
+pub struct ListenerGuard {
+    #[cfg(unix)]
+    path: Option<PathBuf>,
+}
+
+impl Drop for ListenerGuard {
+    fn drop(&mut self) {
+        #[cfg(unix)]
+        if let Some(path) = self.path.take() {
+            let _ = std::fs::remove_file(path);
+        }
+    }
+}
+
+/// Sends `request` to a running instance. True if one received it, in
 /// which case this process should exit.
-pub fn forward(paths: &[PathBuf]) -> bool {
-    let message = encode(paths);
+pub fn forward(request: &LaunchRequest) -> bool {
+    let message = encode(request);
     match connect() {
         Ok(mut stream) => {
             allow_focus();
@@ -31,16 +62,16 @@ pub fn forward(paths: &[PathBuf]) -> bool {
 }
 
 /// Listens for later launches on a background thread, calling `on_open`
-/// with each one's files. Blocks in the OS between messages; no polling.
-pub fn listen(on_open: impl Fn(Vec<PathBuf>) + Send + 'static) -> io::Result<()> {
-    let server = Server::bind()?;
+/// with each request. Blocks in the OS between messages; no polling.
+pub fn listen(on_open: impl Fn(LaunchRequest) + Send + 'static) -> io::Result<ListenerGuard> {
+    let (server, guard) = Server::bind()?;
     std::thread::Builder::new()
         .name("instance".into())
         .spawn(move || loop {
             match server.accept() {
                 Ok(mut stream) => {
                     let mut text = String::new();
-                    // Bounded: only small path lists are expected.
+                    // Bounded: only small launch requests are expected.
                     if (&mut stream)
                         .take(1 << 20)
                         .read_to_string(&mut text)
@@ -52,28 +83,107 @@ pub fn listen(on_open: impl Fn(Vec<PathBuf>) + Send + 'static) -> io::Result<()>
                 Err(_) => return,
             }
         })?;
-    Ok(())
+    Ok(guard)
 }
 
-fn encode(paths: &[PathBuf]) -> String {
-    paths
-        .iter()
-        .filter_map(|p| std::path::absolute(p).ok())
-        // A path with a newline or invalid UTF-8 can't be framed; the
-        // user can still open it from the dialog.
-        .filter_map(|p| p.to_str().map(str::to_owned))
-        .filter(|p| !p.contains('\n'))
-        .collect::<Vec<_>>()
-        .join("\n")
+fn single_line(s: &str) -> String {
+    s.replace(['\r', '\n'], " ")
 }
 
-fn decode(text: &str) -> Vec<PathBuf> {
-    text.lines()
-        .map(str::trim_end)
-        .filter(|line| !line.is_empty())
-        .map(PathBuf::from)
-        .filter(|p| p.is_absolute())
-        .collect()
+fn encode(request: &LaunchRequest) -> String {
+    let mut lines = Vec::new();
+    if let Some(session) = &request.session {
+        if !session.is_empty() {
+            lines.push(format!("session={}", single_line(session)));
+        }
+    }
+    if let Some(page) = &request.page {
+        if !page.is_empty() {
+            lines.push(format!("page={}", single_line(page)));
+        }
+    }
+    if let Some(search) = &request.search {
+        if !search.is_empty() {
+            lines.push(format!("search={}", single_line(search)));
+        }
+    }
+    for target in &request.targets {
+        match target {
+            LaunchTarget::File { path, page } => {
+                let Ok(abs) = std::path::absolute(path) else {
+                    continue;
+                };
+                let Some(path_str) = abs.to_str() else {
+                    continue;
+                };
+                if path_str.contains(['\n', '\r', '\t']) {
+                    continue;
+                }
+                match page {
+                    Some(spec) if !spec.is_empty() => {
+                        lines.push(format!("file={path_str}\t{}", single_line(spec)));
+                    }
+                    _ => lines.push(format!("file={path_str}")),
+                }
+            }
+            LaunchTarget::Url(url) if !url.is_empty() => {
+                lines.push(format!("url={}", single_line(url)));
+            }
+            LaunchTarget::Law(query) if !query.is_empty() => {
+                lines.push(format!("law={}", single_line(query)));
+            }
+            _ => {}
+        }
+    }
+    lines.join("\n")
+}
+
+fn decode(text: &str) -> LaunchRequest {
+    let mut req = LaunchRequest::default();
+    for raw in text.lines() {
+        let line = raw.trim_end_matches('\r');
+        if line.is_empty() {
+            continue;
+        }
+        if let Some(val) = line.strip_prefix("session=") {
+            if !val.is_empty() {
+                req.session = Some(val.to_owned());
+            }
+        } else if let Some(val) = line.strip_prefix("page=") {
+            if !val.is_empty() {
+                req.page = Some(val.to_owned());
+            }
+        } else if let Some(val) = line.strip_prefix("search=") {
+            if !val.is_empty() {
+                req.search = Some(val.to_owned());
+            }
+        } else if let Some(val) = line.strip_prefix("file=") {
+            let (path_str, page) = match val.split_once('\t') {
+                Some((p, spec)) if !spec.is_empty() => (p, Some(spec.to_owned())),
+                Some((p, _)) => (p, None),
+                None => (val, None),
+            };
+            let path = PathBuf::from(path_str);
+            if path.is_absolute() {
+                req.targets.push(LaunchTarget::File { path, page });
+            }
+        } else if let Some(val) = line.strip_prefix("url=") {
+            if !val.is_empty() {
+                req.targets.push(LaunchTarget::Url(val.to_owned()));
+            }
+        } else if let Some(val) = line.strip_prefix("law=") {
+            if !val.is_empty() {
+                req.targets.push(LaunchTarget::Law(val.to_owned()));
+            }
+        } else {
+            // Backward compatibility: plain absolute path lines from older launchers.
+            let path = PathBuf::from(line.trim_end());
+            if path.is_absolute() {
+                req.targets.push(LaunchTarget::File { path, page: None });
+            }
+        }
+    }
+    req
 }
 
 #[cfg(unix)]
@@ -105,14 +215,15 @@ mod unix {
     pub struct Server(UnixListener);
 
     impl Server {
-        pub fn bind() -> io::Result<Self> {
+        pub fn bind() -> io::Result<(Self, ListenerGuard)> {
             let path = socket_path().ok_or_else(no_dir)?;
             if let Some(dir) = path.parent() {
                 std::fs::create_dir_all(dir)?;
             }
             // No one answered `forward`, so a leftover socket is stale.
             remove_stale(&path);
-            UnixListener::bind(&path).map(Self)
+            let listener = UnixListener::bind(&path)?;
+            Ok((Self(listener), ListenerGuard { path: Some(path) }))
         }
 
         pub fn accept(&self) -> io::Result<UnixStream> {
@@ -193,13 +304,16 @@ mod windows {
     }
 
     impl Server {
-        pub fn bind() -> io::Result<Self> {
+        pub fn bind() -> io::Result<(Self, ListenerGuard)> {
             let name: Vec<u16> = pipe_name().encode_utf16().chain([0]).collect();
             let first = create(&name, FILE_FLAG_FIRST_PIPE_INSTANCE)?;
-            Ok(Self {
-                name,
-                first: std::sync::Mutex::new(Some(first)),
-            })
+            Ok((
+                Self {
+                    name,
+                    first: std::sync::Mutex::new(Some(first)),
+                },
+                ListenerGuard {},
+            ))
         }
 
         pub fn accept(&self) -> io::Result<File> {
@@ -250,22 +364,65 @@ mod tests {
     use super::*;
 
     #[test]
-    fn paths_round_trip() {
+    fn launch_request_round_trips() {
         let dir = std::env::temp_dir();
-        let paths = vec![dir.join("a b.pdf"), dir.join("ção.pdf")];
-        assert_eq!(decode(&encode(&paths)), paths);
+        let req = LaunchRequest {
+            session: Some("tese".into()),
+            page: Some("art. 37".into()),
+            search: Some("licitação".into()),
+            targets: vec![
+                LaunchTarget::File {
+                    path: dir.join("a b.pdf"),
+                    page: Some("42".into()),
+                },
+                LaunchTarget::File {
+                    path: dir.join("ção.pdf"),
+                    page: None,
+                },
+                LaunchTarget::Url("https://example.com/law.htm".into()),
+                LaunchTarget::Law("cf 5".into()),
+            ],
+        };
+        assert_eq!(decode(&encode(&req)), req);
     }
 
     #[test]
     fn relative_paths_become_absolute() {
-        let decoded = decode(&encode(&[PathBuf::from("doc.pdf")]));
-        assert_eq!(decoded.len(), 1);
-        assert!(decoded[0].is_absolute());
+        let req = LaunchRequest {
+            targets: vec![LaunchTarget::File {
+                path: PathBuf::from("doc.pdf"),
+                page: None,
+            }],
+            ..Default::default()
+        };
+        let decoded = decode(&encode(&req));
+        assert_eq!(decoded.targets.len(), 1);
+        match &decoded.targets[0] {
+            LaunchTarget::File { path, page } => {
+                assert!(path.is_absolute());
+                assert_eq!(*page, None);
+            }
+            other => panic!("unexpected target: {other:?}"),
+        }
     }
 
     #[test]
-    fn empty_message_means_focus_only() {
-        assert!(decode(&encode(&[])).is_empty());
-        assert!(decode("relative.pdf\n\n").is_empty());
+    fn empty_and_legacy_messages_decode() {
+        assert_eq!(
+            decode(&encode(&LaunchRequest::default())),
+            LaunchRequest::default()
+        );
+        let abs = std::env::temp_dir().join("legacy.pdf");
+        let legacy = format!("relative.pdf\n{}\n", abs.display());
+        assert_eq!(
+            decode(&legacy),
+            LaunchRequest {
+                targets: vec![LaunchTarget::File {
+                    path: abs,
+                    page: None,
+                }],
+                ..Default::default()
+            }
+        );
     }
 }
