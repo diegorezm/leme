@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Leme
+GenericName=PDF Reader
+Comment=A fast, minimal, local-first PDF reader
+Exec=leme %F
+Icon=leme
+Terminal=false
+Categories=Office;Viewer;
+MimeType=application/pdf;
+StartupWMClass=leme

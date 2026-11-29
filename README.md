@@ -2,7 +2,7 @@
 
 # Leme
 
-A fast, minimal, local-first PDF reader for Windows, built with Rust and Slint.
+A fast, minimal, local-first PDF reader for Windows and Linux, built with Rust and Slint.
 
 Leme is a calm, keyboard-first reading environment: the page fills the screen, and controls stay hidden until you need them. It is built to be customized: themes and keybindings are plain TOML files. There is no telemetry and no accounts; the only network request is an update check against GitHub releases, which asks before installing anything and can be turned off.
 
@@ -37,7 +37,7 @@ Leme is a calm, keyboard-first reading environment: the page fills the screen, a
 
 ## Install
 
-Download the installer or the portable `.zip` from [Releases](https://github.com/diegorezm/leme/releases/latest). Setup, shortcuts, customization, and building from source are in [DOCS.md](DOCS.md).
+Download the Windows installer or portable `.zip`, or the Linux `.tar.gz`, from [Releases](https://github.com/diegorezm/leme/releases/latest). Setup, shortcuts, customization, and building from source are in [DOCS.md](DOCS.md).
 
 > **Note:** The Windows executable is not code-signed, so Windows SmartScreen will show a warning (*"Windows protected your PC"*) the first time you run it. Click **More info** → **Run anyway** to proceed, or build from source.
 

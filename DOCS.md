@@ -4,7 +4,8 @@ How to install, use, customize, and build leme. For an overview, see the [README
 
 ## Install
 
-Download `leme-<version>-setup.exe` (installs per user, no admin needed, optionally adds Leme to "Open with" for PDFs) or the portable `.zip` from [Releases](https://github.com/diegorezm/leme/releases).
+- **Windows:** Download `leme-<version>-setup.exe` (installs per user, no admin needed, optionally adds Leme to "Open with" for PDFs) or the portable `.zip` from [Releases](https://github.com/diegorezm/leme/releases).
+- **Linux (x86_64):** Download `leme-<version>-linux-x64.tar.gz` from [Releases](https://github.com/diegorezm/leme/releases), extract it, and run `./install.sh` (installs into `~/.local`, adds the desktop entry and PDF "Open with"; set `PREFIX=...` to change the target, or run `./install.sh --uninstall` to remove it).
 
 ## Shortcuts
 
@@ -70,7 +71,7 @@ Links between laws that point to an article (`…l8112.htm#art5`) open at that a
 
 ## Customizing
 
-Everything lives in `%APPDATA%\leme\` (Settings → General → Data folder):
+Everything lives in `%APPDATA%\leme\` on Windows or `~/.config/leme/` (`$XDG_CONFIG_HOME/leme`) on Linux (Settings → General → Data folder):
 
 | File                 | What                                                                        |
 | -------------------- | --------------------------------------------------------------------------- |
@@ -126,7 +127,8 @@ After editing, run **Reload config and themes** from the palette.
 ### Requirements
 
 - Rust (stable) via [rustup](https://rustup.rs)
-- Windows with the MSVC toolchain (`rustup default stable-x86_64-pc-windows-msvc`) and the Visual Studio C++ Build Tools
+- **Windows:** MSVC toolchain (`rustup default stable-x86_64-pc-windows-msvc`) and the Visual Studio C++ Build Tools
+- **Linux:** `curl`, `tar`, `pkg-config`, and development headers for fontconfig, xkbcommon, Wayland/X11, and OpenGL (e.g. `pkg-config libfontconfig1-dev libxkbcommon-dev libwayland-dev libx11-dev libgl1-mesa-dev` on Ubuntu/Debian, or `pkgconf-pkg-config fontconfig-devel libxkbcommon-devel wayland-devel libX11-devel mesa-libGL-devel` on Fedora)
 
 ### Run
 
@@ -135,9 +137,11 @@ cargo run                      # then Ctrl+O to pick files
 cargo run -- a.pdf b.pdf       # or open some directly, one tab each
 ```
 
-PDF rendering uses [PDFium](https://pdfium.googlesource.com/pdfium/). The first build downloads a prebuilt `pdfium.dll` (from [pdfium-binaries](https://github.com/bblanchon/pdfium-binaries)) using the `curl` and `tar` that ship with Windows, caches it in `target/pdfium/`, and copies it next to `leme.exe`. At runtime the app only contacts github.com to check for updates (`check_updates` in `config.toml`).
+PDF rendering uses [PDFium](https://pdfium.googlesource.com/pdfium/). The first build downloads a prebuilt library (`pdfium.dll` on Windows, `libpdfium.so` on Linux, from [pdfium-binaries](https://github.com/bblanchon/pdfium-binaries)) using `curl` and `tar`, caches it in `target/pdfium/`, and copies it next to the executable. At runtime the app only contacts github.com to check for updates (`check_updates` in `config.toml`).
 
-To distribute Leme, ship `leme.exe` and `pdfium.dll` together from `target/release/`. Pushing a `v*` tag runs the `release` workflow, which builds both, a zip, and an [Inno Setup](https://jrsoftware.org/isinfo.php) installer (`installer/leme.iss`), and publishes a GitHub release.
+To install a release build locally on Linux, run `cargo build --release && ./installer/install.sh`.
+
+To distribute Leme, ship the binary and PDFium library together from `target/release/`. Pushing a `v*` tag runs the `release` workflow, which builds Windows (portable `.zip` + [Inno Setup](https://jrsoftware.org/isinfo.php) installer from `installer/leme.iss`) and Linux (`.tar.gz` with `installer/install.sh` and `installer/leme.desktop`) and publishes them to GitHub Releases with `SHA256SUMS.txt`.
 
 ### Develop
 
