@@ -16,7 +16,6 @@ impl App {
 
     /// Opens a document in a new tab, or switches to it if already open.
     pub fn open_path(&mut self, window: &AppWindow, path: PathBuf) {
-        self.close_library(window);
         let index = match self.tabs.iter().position(|t| same_file(t, &path)) {
             Some(index) => index,
             None => {
@@ -76,7 +75,6 @@ impl App {
 
     /// Back to the home screen; the tabs stay open.
     pub fn go_home(&mut self, window: &AppWindow) {
-        self.close_library(window);
         self.viewer.close(window);
         self.active = None;
         self.tabs_changed(window);
@@ -170,8 +168,6 @@ impl App {
             tr(match prompt {
                 Prompt::NewSession => "New session",
                 Prompt::RenameSession => "Rename session",
-                Prompt::NewLibrary => "New library",
-                Prompt::RenameLibrary(_) => "Rename library",
                 Prompt::Password(_) => "Password",
             })
             .into(),
@@ -190,21 +186,6 @@ impl App {
         match prompt {
             Some(Prompt::NewSession) => self.new_session(window, text),
             Some(Prompt::RenameSession) => self.rename_session(window, text),
-            Some(Prompt::NewLibrary) => {
-                if let Some(i) = self.libraries.create(text, library::ICONS[0]) {
-                    if let Some(doc) = self.active() {
-                        self.libraries.add(i, &doc);
-                    }
-                    self.libraries_changed(window);
-                }
-            }
-            Some(Prompt::RenameLibrary(i)) => {
-                if self.libraries.rename(i, text) {
-                    self.libraries_changed(window);
-                } else {
-                    self.flash(window, &tr("A library with that name already exists"));
-                }
-            }
             Some(Prompt::Password(path)) if self.viewer.is_pending(&path) => {
                 self.viewer.open_with_password(path, text.to_owned());
             }

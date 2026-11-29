@@ -1,12 +1,12 @@
 import { Theme } from "theme.slint";
-import { PageView, ThumbView, RecentItem, TabItem, PaletteItem, KeyRow, ThemeCard, SideItem, NoteFilter, SubjectItem, HighlightRow, SearchHit, LibraryItem, LibraryRow, BookCard } from "structs.slint";
+import { PageView, ThumbView, RecentItem, TabItem, PaletteItem, KeyRow, ThemeCard, SideItem, NoteFilter, SubjectItem, HighlightRow, SearchHit } from "structs.slint";
 import { Panel, Scrim, Field, QuietButton, Chip, Icon, Kbd, Label, Toggle, Button } from "widgets.slint";
-import { Sidebar, ReadingArea, StartScreen, TabBar, LibraryScreen } from "reader.slint";
+import { Sidebar, ReadingArea, StartScreen, TabBar } from "reader.slint";
 import { Palette } from "palette.slint";
 import { SettingsView } from "settings.slint";
 
 export { Theme }
-export { Highlight, Mark, PageView, ThumbView, RecentItem, TabItem, PaletteItem, KeyRow, ThemeCard, SideItem, NoteFilter, SubjectItem, HighlightRow, SearchHit, LibraryItem, LibraryRow, BookCard } from "structs.slint";
+export { Highlight, Mark, PageView, ThumbView, RecentItem, TabItem, PaletteItem, KeyRow, ThemeCard, SideItem, NoteFilter, SubjectItem, HighlightRow, SearchHit } from "structs.slint";
 
 // One line of the zoom menu.
 component MenuRow inherits Rectangle {
@@ -172,20 +172,6 @@ export component AppWindow inherits Window {
     // Start screen.
     in property <[RecentItem]> recent;
     in property <[RecentItem]> sessions;
-    in property <[LibraryItem]> libraries;
-    callback open-library(int);
-    // A library shown in place of the home screen.
-    in property <bool> library-view;
-    in property <string> library-name;
-    in property <string> library-icon;
-    in property <image> library-image;
-    in property <bool> library-has-image;
-    in property <string> library-summary;
-    in property <[BookCard]> library-books;
-    in property <int> library-hero: -1;
-    in-out property <string> library-query;
-    callback library-action(string, int);
-    callback library-searched(string);
     in property <string> session-name: "main";
     in property <bool> home: true;
     in property <[SubjectItem]> subjects;
@@ -749,33 +735,7 @@ export component AppWindow inherits Window {
                         }
                     }
 
-                    if root.page-count == 0 && root.library-view: LibraryScreen {
-                        name: root.library-name;
-                        icon: root.library-icon;
-                        image: root.library-image;
-                        has-image: root.library-has-image;
-                        summary: root.library-summary;
-                        books: root.library-books;
-                        hero: root.library-hero;
-                        query <=> root.library-query;
-                        back => {
-                            root.library-action("back", 0);
-                        }
-                        open-book(i) => {
-                            root.library-action("open", i);
-                        }
-                        add-books => {
-                            root.library-action("add", 0);
-                        }
-                        manage => {
-                            root.library-action("manage", 0);
-                        }
-                        searched(text) => {
-                            root.library-searched(text);
-                        }
-                    }
-
-                    if root.page-count == 0 && !root.library-view: StartScreen {
+                    if root.page-count == 0: StartScreen {
                         recent: root.recent;
                         sessions: root.sessions;
                         session-name: root.session-name;
@@ -789,13 +749,6 @@ export component AppWindow inherits Window {
                         }
                         add => {
                             root.header-action("open");
-                        }
-                        libraries: root.libraries;
-                        open-library(i) => {
-                            root.open-library(i);
-                        }
-                        new-library => {
-                            root.header-action("new-library");
                         }
                         open-recent(i) => {
                             root.open-recent(i);
@@ -1635,11 +1588,6 @@ export component SettingsWindow inherits Window {
     in property <bool> show-appearance: true;
     in property <bool> show-keys: true;
     in property <bool> show-files: true;
-    in property <bool> show-libraries: true;
-    in property <[LibraryRow]> library-rows;
-    in property <[string]> library-icons;
-    in property <[string]> library-icon-keys;
-    in-out property <int> library-selected;
     callback set(string, string);
     callback searched(string);
     callback close-requested();
@@ -1665,11 +1613,6 @@ export component SettingsWindow inherits Window {
             show-appearance: root.show-appearance;
             show-keys: root.show-keys;
             show-files: root.show-files;
-            show-libraries: root.show-libraries;
-            library-rows: root.library-rows;
-            library-icons: root.library-icons;
-            library-icon-keys: root.library-icon-keys;
-            library-selected <=> root.library-selected;
             theme: root.theme-name;
             page-colors: root.page-colors;
             font-options: root.font-options;

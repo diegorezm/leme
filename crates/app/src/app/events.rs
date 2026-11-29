@@ -107,11 +107,6 @@ impl App {
                 page,
                 bitmap,
             } => self.viewer.thumbnail(generation, page, bitmap),
-            Event::Cover {
-                path,
-                bitmap,
-                pages,
-            } => self.cover_rendered(window, path, bitmap, pages),
             Event::SearchHits { id, page, matches } => {
                 self.viewer.search_hits(window, id, page, matches)
             }
@@ -139,23 +134,11 @@ impl App {
             Event::Typeset { path, result } => match result {
                 // Highlights first find their text again, then it opens.
                 Ok(()) => {
-                    self.file_law(window, &path);
-                    let wanted = self.page_for_library.take();
-                    if let Some((url, library)) = wanted {
-                        if web::source_of(&path).is_some_and(|s| s.url == url) {
-                            self.libraries.add(library, &path);
-                            self.libraries_changed(window);
-                            self.viewer.request_covers(vec![path]);
-                            return;
-                        }
-                        self.page_for_library = Some((url, library));
-                    }
                     if !self.viewer.relocate_annotations(&path) {
                         self.reopen(window, path);
                     }
                 }
                 Err(err) => {
-                    self.page_for_library = None;
                     self.flash(window, &trf("Couldn't save the page: {}", &[&err]));
                 }
             },

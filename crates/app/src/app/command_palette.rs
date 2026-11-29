@@ -6,7 +6,6 @@ impl App {
     /// The palette as a picker of what to add to the session: a file from
     /// disk, a typed path, or a recent document from any session.
     pub(super) fn open_add_panel(&mut self, window: &AppWindow) {
-        self.adding_to = None;
         let mut entries = vec![Entry {
             target: Target::ChooseFile,
             title: tr("Choose file…"),
@@ -14,7 +13,6 @@ impl App {
             keys: self.key_hint(Action::ChooseFile),
         }];
         entries.extend(self.recent_entries());
-        entries.extend(self.library_entries());
         self.show_palette(window, entries, true);
     }
 
@@ -24,7 +22,6 @@ impl App {
             .recent
             .iter()
             .filter(|r| !self.tabs.iter().any(|t| same_file(t, &r.path)))
-            .filter(|r| self.libraries.holding(&r.path).is_empty())
             .map(|r| Entry {
                 target: Target::Recent(r.path.clone()),
                 title: file_name(&r.path),
@@ -41,9 +38,6 @@ impl App {
     pub(super) fn show_palette(&mut self, window: &AppWindow, entries: Vec<Entry>, adding: bool) {
         self.palette_entries = entries;
         self.adding = adding;
-        if !adding {
-            self.adding_to = None;
-        }
         let placeholder = if adding {
             ADD_PLACEHOLDER
         } else {
@@ -91,7 +85,6 @@ impl App {
             });
         }
         entries.extend(self.recent_entries());
-        entries.extend(self.library_entries());
         self.show_palette(window, entries, false);
     }
 
@@ -156,9 +149,6 @@ impl App {
             return;
         };
         self.set_overlay(window, "");
-        if let Some(library) = self.adding_to.take() {
-            return self.add_to_library(window, library, entry.target);
-        }
         match entry.target {
             Target::Command(action) => self.run(window, action),
             Target::Tab(i) => self.activate(window, i),
@@ -167,7 +157,6 @@ impl App {
             Target::Theme(name) => self.setting(window, "theme", &name),
             Target::Session(i) => self.switch_session(window, i),
             Target::ChooseFile => self.open_dialog(window),
-            Target::Library(i) => self.open_library(window, i),
             Target::Law { path, url, article } => {
                 if let Some(article) = article {
                     self.pending_article = Some((path.clone(), url.clone(), article));
@@ -184,28 +173,6 @@ impl App {
                     (None, None) => {}
                 }
             }
-            Target::LibraryDoc(path) => self.open_path(window, path),
-            Target::AddTo(i) => {
-                if let Some(doc) = self.active() {
-                    self.libraries.add(i, &doc);
-                    self.libraries_changed(window);
-                    let name = self
-                        .libraries
-                        .items
-                        .get(i)
-                        .map(|l| l.name.clone())
-                        .unwrap_or_default();
-                    self.flash(window, &trf("Added to {}", &[&name]));
-                }
-            }
-            Target::LibraryIcon(i, icon) => {
-                if let Some(library) = self.libraries.items.get_mut(i) {
-                    library.icon = icon;
-                    library.image = None;
-                    self.libraries_changed(window);
-                }
-            }
-            Target::LibraryAction(i, action) => self.library_action(window, i, action),
             Target::Page(url) => {
                 self.flash(window, &tr("Downloading page…"));
                 let source = web::Source {

@@ -234,8 +234,7 @@ impl App {
     /// Filters the settings sections by the search box and jumps to the
     /// first match.
     pub fn settings_searched(&mut self, query: &str) {
-        let [general, reading, theme, appearance, keys, files, libraries] =
-            matching_sections(query);
+        let [general, reading, theme, appearance, keys, files] = matching_sections(query);
         let s = &self.settings;
         s.set_show_general(general);
         s.set_show_reading(reading);
@@ -243,7 +242,6 @@ impl App {
         s.set_show_appearance(appearance);
         s.set_show_keys(keys);
         s.set_show_files(files);
-        s.set_show_libraries(libraries);
         let first = [
             (general, "general"),
             (reading, "reading"),
@@ -251,7 +249,6 @@ impl App {
             (appearance, "appearance"),
             (keys, "keys"),
             (files, "files"),
-            (libraries, "libraries"),
         ]
         .into_iter()
         .find(|(shown, _)| *shown);
@@ -282,9 +279,6 @@ impl App {
 
     /// A change from the settings screen.
     pub fn setting(&mut self, window: &AppWindow, key: &str, value: &str) {
-        if let Some(change) = key.strip_prefix("library-") {
-            return self.library_setting(window, change, value);
-        }
         // Choices arrive as shown, in the interface language. Only translate
         // back enum choices that are localized in the UI, never free text.
         let choice = || untr(value);

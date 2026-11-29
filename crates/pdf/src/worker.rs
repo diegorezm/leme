@@ -5,75 +5,10 @@ use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, TryRecvError};
 
-use domain::config::{cache_dir, file_fingerprint, fnv1a, write_atomic_bytes};
+use domain::config::file_fingerprint;
 use domain::geometry::ViewTransform;
 
 use crate::*;
-
-const COVER_MAGIC: &[u8; 4] = b"LCOV";
-const COVER_HEADER_LEN: usize = 40;
-
-fn modified_nanos(path: &Path) -> Option<u128> {
-    std::fs::metadata(path)
-        .and_then(|m| m.modified())
-        .ok()
-        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-        .map(|d| d.as_nanos())
-}
-
-fn cover_cache_path(path: &Path) -> Option<PathBuf> {
-    let key = fnv1a(path.to_string_lossy().as_bytes());
-    Some(
-        cache_dir()?
-            .join("covers")
-            .join(format!("{key:016x}.cover")),
-    )
-}
-
-fn read_cached_cover(cache_path: &Path, mtime_ns: u128, req_width: u32) -> Option<(Bitmap, usize)> {
-    let bytes = std::fs::read(cache_path).ok()?;
-    if bytes.len() < COVER_HEADER_LEN || &bytes[0..4] != COVER_MAGIC {
-        return None;
-    }
-    let stored_mtime = u128::from_le_bytes(bytes[4..20].try_into().ok()?);
-    let stored_req_w = u32::from_le_bytes(bytes[20..24].try_into().ok()?);
-    let width = u32::from_le_bytes(bytes[24..28].try_into().ok()?);
-    let height = u32::from_le_bytes(bytes[28..32].try_into().ok()?);
-    let pages = u64::from_le_bytes(bytes[32..40].try_into().ok()?) as usize;
-    if stored_mtime != mtime_ns || stored_req_w != req_width {
-        return None;
-    }
-    let expected = width as usize * height as usize * 3;
-    if bytes.len() != COVER_HEADER_LEN + expected {
-        return None;
-    }
-    Some((
-        Bitmap {
-            width,
-            height,
-            rgb: bytes[COVER_HEADER_LEN..].to_vec(),
-        },
-        pages,
-    ))
-}
-
-fn write_cached_cover(
-    cache_path: &Path,
-    mtime_ns: u128,
-    req_width: u32,
-    bitmap: &Bitmap,
-    pages: usize,
-) {
-    let mut out = Vec::with_capacity(COVER_HEADER_LEN + bitmap.rgb.len());
-    out.extend_from_slice(COVER_MAGIC);
-    out.extend_from_slice(&mtime_ns.to_le_bytes());
-    out.extend_from_slice(&req_width.to_le_bytes());
-    out.extend_from_slice(&bitmap.width.to_le_bytes());
-    out.extend_from_slice(&bitmap.height.to_le_bytes());
-    out.extend_from_slice(&(pages as u64).to_le_bytes());
-    out.extend_from_slice(&bitmap.rgb);
-    let _ = write_atomic_bytes(cache_path, &out);
-}
 
 #[derive(Default)]
 pub(crate) struct Queue {
@@ -291,7 +226,6 @@ pub(crate) fn run<B>(rx: Receiver<Request>, convert: fn(Bitmap) -> B, on_event: 
     let mut files: Option<FilesJob> = None;
     let mut file_texts = FileTexts::default();
     let mut article: Option<ArticleJob> = None;
-    let mut covers: (VecDeque<PathBuf>, u32) = (VecDeque::new(), 0);
 
     loop {
         // Work on the live document the reader is waiting for, and work
@@ -305,9 +239,8 @@ pub(crate) fn run<B>(rx: Receiver<Request>, convert: fn(Bitmap) -> B, on_event: 
                 || link.is_some()
                 || crop_job.is_some()
                 || article.is_some());
-        let background = files.is_some()
-            || !covers.0.is_empty()
-            || (!documents.is_empty() && (!thumbs.pages.is_empty() || labels_due));
+        let background =
+            files.is_some() || (!documents.is_empty() && (!thumbs.pages.is_empty() || labels_due));
         let idle = !urgent && !background;
         let request = if idle {
             match rx.recv() {
@@ -493,10 +426,6 @@ pub(crate) fn run<B>(rx: Receiver<Request>, convert: fn(Bitmap) -> B, on_event: 
                 on_event(Event::Typeset { path: out, result });
                 continue;
             }
-            Some(Request::Covers { paths, width_px }) => {
-                covers = (paths.into(), width_px);
-                continue;
-            }
             Some(Request::Relocate { path, items }) => {
                 let found = match open(&pdfium, &path, None) {
                     Ok((doc, sizes)) => relocate(&doc, sizes.len(), &items),
@@ -522,36 +451,6 @@ pub(crate) fn run<B>(rx: Receiver<Request>, convert: fn(Bitmap) -> B, on_event: 
         // Other documents are searched only when the live one has nothing
         // urgent to do, so reading never waits for them.
         if !urgent {
-            if let Some(path) = covers.0.pop_front() {
-                let width_px = covers.1;
-                let stamp_ns = modified_nanos(&path);
-                let cache_path = cover_cache_path(&path);
-                if let (Some(cp), Some(stamp)) = (cache_path.as_deref(), stamp_ns) {
-                    if let Some((bitmap, pages)) = read_cached_cover(cp, stamp, width_px) {
-                        on_event(Event::Cover {
-                            path,
-                            bitmap: convert(bitmap),
-                            pages,
-                        });
-                        continue;
-                    }
-                }
-                // Untinted: a cover shows the document as it is.
-                let cover = open(&pdfium, &path, None).and_then(|(doc, sizes)| {
-                    render(&doc, 0, width_px, PageTint::None, false).map(|b| (b, sizes.len()))
-                });
-                if let Ok((bitmap, pages)) = cover {
-                    if let (Some(cp), Some(stamp)) = (cache_path.as_deref(), stamp_ns) {
-                        write_cached_cover(cp, stamp, width_px, &bitmap, pages);
-                    }
-                    on_event(Event::Cover {
-                        path,
-                        bitmap: convert(bitmap),
-                        pages,
-                    });
-                }
-                continue;
-            }
             if let Some(job) = &mut files {
                 if search_files_step(&pdfium, job, &mut file_texts, &on_event) {
                     on_event(Event::FilesDone { id: job.id });
@@ -714,30 +613,5 @@ pub(crate) fn run<B>(rx: Receiver<Request>, convert: fn(Bitmap) -> B, on_event: 
                 });
             }
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn cover_cache_round_trips_and_validates_mtime_and_width() {
-        let dir = std::env::temp_dir().join(format!("leme-cover-test-{}", std::process::id()));
-        let _ = std::fs::create_dir_all(&dir);
-        let path = dir.join("sample.cover");
-        let bmp = Bitmap {
-            width: 2,
-            height: 2,
-            rgb: vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
-        };
-        write_cached_cover(&path, 12345, 220, &bmp, 42);
-        let (loaded, pages) = read_cached_cover(&path, 12345, 220).expect("hit");
-        assert_eq!(pages, 42);
-        assert_eq!((loaded.width, loaded.height), (2, 2));
-        assert_eq!(loaded.rgb, bmp.rgb);
-        assert!(read_cached_cover(&path, 99999, 220).is_none());
-        assert!(read_cached_cover(&path, 12345, 300).is_none());
-        let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -29,8 +29,7 @@ impl App {
     /// Opens the session's most recently read document from the home
     /// screen. Returns false when there is none, or a document is open.
     pub(super) fn continue_reading(&mut self, window: &AppWindow) -> bool {
-        if self.active.is_some() || self.library_view.is_some() || !window.get_overlay().is_empty()
-        {
+        if self.active.is_some() || !window.get_overlay().is_empty() {
             return false;
         }
         match self.last_read_tab() {
@@ -67,9 +66,6 @@ impl App {
                 }
                 None => self.flash(window, &tr("This document didn't come from a web page")),
             },
-            Action::Libraries => self.open_libraries(window, false),
-            Action::AddToLibrary if self.active.is_some() => self.open_libraries(window, true),
-            Action::NewLibrary => self.ask_name(window, Prompt::NewLibrary, ""),
             Action::ToggleRevoked => {
                 let saved = self.active().and_then(|p| web::saved_html(&p));
                 match (self.active_source(), saved) {
@@ -218,10 +214,6 @@ impl App {
         }
         if !overlay.is_empty() {
             self.set_overlay(window, "");
-            return;
-        }
-        if self.library_view.is_some() {
-            self.close_library(window);
             return;
         }
         if self.viewer.clear_selection(window) {

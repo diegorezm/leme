@@ -86,9 +86,6 @@ pub enum Request {
     },
     /// Finds the page where article `number` of a law starts ("Art. 37").
     FindArticle { number: u32 },
-    /// Renders the first page of each document, `width_px` wide, as its
-    /// cover; replaces any covers still to do.
-    Covers { paths: Vec<PathBuf>, width_px: u32 },
     /// Finds where annotations' texts are in the document at `path`
     /// (rewritten since): id, text, and the page it was on.
     Relocate {
@@ -202,12 +199,6 @@ pub enum Event<B = Bitmap> {
     Relocated {
         path: PathBuf,
         found: Vec<(u64, usize, Vec<NormRect>)>,
-    },
-    /// A document's first page, and how many pages it has.
-    Cover {
-        path: PathBuf,
-        bitmap: B,
-        pages: usize,
     },
     /// A web page was typeset to `path`, or why not.
     Typeset {

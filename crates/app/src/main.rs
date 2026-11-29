@@ -11,8 +11,8 @@ mod viewer;
 use ::pdf;
 use ::web;
 use domain::{
-    annotations, cache, config, export, geometry, i18n, keymap, layout, library, nav, palette,
-    search, store, study,
+    annotations, cache, config, export, geometry, i18n, keymap, laws, layout, nav, palette, search,
+    store, study,
 };
 use web::{html, update};
 
@@ -283,18 +283,6 @@ fn run_gui(new_window: bool, launch: instance::LaunchRequest) -> Result<(), slin
         .switch_session(&win, index(i)));
     on!(window.on_prompt_accepted, |app, win, text| app
         .prompt_accepted(&win, &text));
-    on!(window.on_library_action, |app, win, action, i| app
-        .library_screen_action(
-            &win,
-            &action,
-            usize::try_from(i).unwrap_or(usize::MAX)
-        ));
-    on!(window.on_library_searched, |app, win, text| app
-        .library_searched(&win, &text));
-    on!(window.on_open_library, |app, win, i| app.open_library(
-        &win,
-        usize::try_from(i).unwrap_or(usize::MAX)
-    ));
     on!(window.on_side_panel_resized, |app, win, width| app
         .side_panel_resized(&win, width));
     on!(window.on_header_action, |app, win, action| {
@@ -307,7 +295,6 @@ fn run_gui(new_window: bool, launch: instance::LaunchRequest) -> Result<(), slin
             "goto" => Action::GoToPage,
             "palette" => Action::CommandPalette,
             "export" => Action::ExportNotes,
-            "new-library" => Action::NewLibrary,
             "settings" => Action::Settings,
             _ => Action::Open,
         };

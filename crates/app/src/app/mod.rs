@@ -4,7 +4,6 @@
 mod command_palette;
 mod events;
 mod keys;
-mod libraries;
 mod pages;
 mod session_search;
 mod sessions;
@@ -12,7 +11,6 @@ mod settings;
 mod study_time;
 mod updates;
 
-use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::rc::Rc;
@@ -28,8 +26,8 @@ use crate::export::Format;
 use crate::html::Article;
 use crate::i18n::{self, tr, trf, untr};
 use crate::keymap::{Action, Chord, KeyResult, Keymap};
-use crate::library::{self, Libraries};
-use crate::palette::{self, Entry, LibraryAction, Target};
+use crate::laws;
+use crate::palette::{self, Entry, Target};
 use crate::pdf::{Event, PageTint, Worker};
 use crate::store::{unique_name, Session, Store, DEFAULT_SESSION};
 use crate::study::{self, Clock, StudyLog};
@@ -39,8 +37,8 @@ use crate::viewer::PageBuffer;
 use crate::viewer::{file_name, to_color, ui_int, PopupOutcome, SidePanel, Viewer};
 use crate::web;
 use crate::{
-    AppWindow, BookCard, HighlightRow, KeyRow, LibraryItem, LibraryRow, PaletteItem, RecentItem,
-    SearchHit, SettingsWindow, SubjectItem, TabItem, Theme, ThemeCard,
+    AppWindow, HighlightRow, KeyRow, PaletteItem, RecentItem, SearchHit, SettingsWindow,
+    SubjectItem, TabItem, Theme, ThemeCard,
 };
 const PALETTE_LIMIT: usize = 12;
 /// Entries of one kind (themes, commands, tabs) the palette lists at once.
@@ -88,8 +86,6 @@ const EXPORT_PREVIEW_LINES: usize = 14;
 enum Prompt {
     NewSession,
     RenameSession,
-    NewLibrary,
-    RenameLibrary(usize),
     /// The password of an encrypted document.
     Password(PathBuf),
 }
@@ -159,20 +155,6 @@ pub struct App {
     palette_selected: usize,
     palette_items: Rc<VecModel<PaletteItem>>,
 
-    libraries: Libraries,
-    /// The library shown in place of the home screen, and its search.
-    library_view: Option<usize>,
-    library_query: String,
-    /// The documents behind the library's cards, in order.
-    library_books: Vec<PathBuf>,
-    /// The add panel is adding to this library instead of the session.
-    adding_to: Option<usize>,
-    /// A page being downloaded into a library: its address and the library.
-    page_for_library: Option<(String, usize)>,
-    /// First pages of library documents, and their page counts.
-    covers: HashMap<PathBuf, (slint::Image, usize)>,
-    /// Cached custom images for libraries, keyed by path and mtime.
-    library_images: HashMap<PathBuf, (Option<std::time::SystemTime>, slint::Image)>,
     /// An article to show once its law opens: the law's PDF or address.
     pending_article: Option<(Option<PathBuf>, Option<String>, u32)>,
 }
@@ -231,22 +213,8 @@ impl App {
             palette_shown: Vec::new(),
             palette_selected: 0,
             palette_items,
-            libraries: Libraries::default(),
             pending_article: None,
-            library_view: None,
-            library_query: String::new(),
-            library_books: Vec::new(),
-            adding_to: None,
-            page_for_library: None,
-            covers: HashMap::new(),
-            library_images: HashMap::new(),
         };
-        if let Some(path) = libraries_path() {
-            let (libraries, problem) = Libraries::load(&path);
-            app.libraries = libraries;
-            app.problems.extend(problem);
-        }
-        app.update_libraries(window);
         app.reload_config(window);
         window.set_sidebar_visible(app.config.sidebar);
 
@@ -258,17 +226,16 @@ impl App {
 
 /// Words each settings section answers to, for the settings search box:
 /// general, reading, theme, appearance, keybindings, files.
-const SECTION_WORDS: [&str; 7] = [
+const SECTION_WORDS: [&str; 6] = [
     "general session sessions restore startup tabs attach language idioma",
     "reading zoom fit width page default sidebar thumbnails vim keyboard highlights colors names markers study timer",
     "theme themes colors dark light custom",
     "appearance interface font text size density spacing compact corners rounded thumbnails page colors paper inverted night dark",
     "keybindings keys shortcuts bindings vim",
     "configuration config files toml data folder reload",
-    "libraries library collections documents laws leis icon picture bibliotecas",
 ];
 
-fn matching_sections(query: &str) -> [bool; 7] {
+fn matching_sections(query: &str) -> [bool; 6] {
     let query = query.trim();
     // Every action is listed under Keybindings, so match those too.
     let action_match = Action::ALL.iter().any(|a| {
@@ -367,34 +334,6 @@ fn ensure_theme_template(dir: &Path) {
         let template = include_str!("../../../../themes/noite.toml")
             .replace("name = \"Noite\"", "name = \"My Theme\"");
         let _ = std::fs::write(dir.join("my-theme.toml"), template);
-    }
-}
-
-fn libraries_path() -> Option<PathBuf> {
-    config::data_dir().map(|d| d.join("libraries.toml"))
-}
-
-fn document_count(n: usize) -> String {
-    if n == 1 {
-        tr("1 document")
-    } else {
-        trf("{} documents", &[&n])
-    }
-}
-
-/// English names of the library icons, for the palette.
-fn icon_title(icon: &str) -> &'static str {
-    match icon {
-        "scale" => "Scales",
-        "bookmark" => "Bookmark",
-        "star" => "Star",
-        "folder" => "Folder",
-        "code" => "Code",
-        "flask" => "Flask",
-        "globe" => "Globe",
-        "pencil" => "Pencil",
-        "heart" => "Heart",
-        _ => "Book",
     }
 }
 

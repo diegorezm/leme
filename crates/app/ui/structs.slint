@@ -79,37 +79,6 @@ export struct NoteFilter {
     on: bool,
 }
 
-// A library on the home screen: its icon, or the user's picture.
-export struct LibraryItem {
-    name: string,
-    icon: string,
-    image: image,
-    has-image: bool,
-    count: string,
-}
-
-// A library in Settings, with its documents' names.
-export struct LibraryRow {
-    name: string,
-    icon: string,
-    icon-title: string,
-    image: image,
-    has-image: bool,
-    count: string,
-    documents: [string],
-}
-
-// A document card in a library: its first page as cover, and progress.
-export struct BookCard {
-    title: string,
-    detail: string,
-    percent: string,
-    progress: float,
-    has-progress: bool,
-    cover: image,
-    has-cover: bool,
-}
-
 export struct RecentItem {
     title: string,
     folder: string,

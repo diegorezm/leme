@@ -144,7 +144,7 @@ crates/
     study.rs        // study time from activity, per day and document (study.txt)
     config.rs       // config.toml + theme files
     store.rs        // reading history and last session (state.txt)
-    library.rs      // libraries (libraries.toml) and law shortcuts ("cf 37")
+    laws.rs         // law shortcuts ("cf 37") and Planalto anchors
     i18n.rs         // tr()/trf() for Rust text, from the same .po Slint bundles
   web/              // the network side, through the system curl
     lib.rs          // web pages saved as documents: fetch, where they're kept
@@ -162,13 +162,13 @@ crates/
   app/              // the `leme` binary: window, Slint, single instance
     build.rs        // compiles ui/, bundles translations, provides PDFium, embeds the icon
     src/main.rs     // entry: build UI, wire callbacks to App, route worker events
-    src/app/        // App: tabs and sessions, keys, palette, settings, libraries, pages, updates
+    src/app/        // App: tabs and sessions, keys, palette, settings, pages, updates
     src/viewer/     // Viewer: the open document's layout, rendering, side panel, search, marks
     src/instance.rs // single instance: later launches send their files to the running Leme
     src/titlebar.rs // native title bar colors on Windows
     ui/
       app.slint       // main window: header, tabs, reader, overlays
-      reader.slint    // page strip, sidebar, start screen, library screen, tab bar
+      reader.slint    // page strip, sidebar, start screen, tab bar
       palette.slint   // command palette
       settings.slint  // settings sheet
       widgets.slint   // small shared components (buttons, toggle, select, scrollbar)
@@ -186,7 +186,7 @@ Rules:
 - Only the `app` crate depends on Slint; `domain`, `web`, and `pdf` can't, so the compiler keeps them unit-testable. `domain` also has no PDFium and no network; network access lives in `web` only. A test in `app` checks `domain::keymap::key` against Slint's key codes.
 - Inside `app`, `App` and `Viewer` are split by topic into files of one `impl` each; methods other files call are `pub(super)`.
 - State flows one way: UI callback → `Action` → controller updates state → controller pushes properties to UI.
-- Paths: everything user-owned lives in `%APPDATA%\leme` (`config.toml`, `themes\`, `annotations\`, `pages\`, `libraries.toml`, `state.txt`, `study.txt`); caches go in `%LOCALAPPDATA%\leme`. On Linux: `$XDG_CONFIG_HOME/leme` (`~/.config/leme`) and `$XDG_CACHE_HOME/leme` (`~/.cache/leme`); see `config::data_dir`/`cache_dir`. Platform code is behind `#[cfg(windows)]`. Never write next to the executable, in the document folder, or into the PDF.
+- Paths: everything user-owned lives in `%APPDATA%\leme` (`config.toml`, `themes\`, `annotations\`, `pages\`, `state.txt`, `study.txt`); caches go in `%LOCALAPPDATA%\leme`. On Linux: `$XDG_CONFIG_HOME/leme` (`~/.config/leme`) and `$XDG_CACHE_HOME/leme` (`~/.cache/leme`); see `config::data_dir`/`cache_dir`. Platform code is behind `#[cfg(windows)]`. Never write next to the executable, in the document folder, or into the PDF.
 - User files must never block startup: parse leniently, fall back to defaults, and report problems in Settings.
 - Every user-visible text is English in the source and translated: `@tr("…")` in `.slint`, `i18n::tr` / `trf` in Rust (`{}` placeholders, like `@tr`). Add each new text to `translations/pt-BR/LC_MESSAGES/leme.po`; a test checks placeholders match. Brazilian Portuguese is the default language.
 - Grow the module tree when needed; do not create empty modules or crates ahead of time.
@@ -200,7 +200,7 @@ Rules:
 - `cargo fmt` clean; `cargo clippy --all-targets -- -D warnings` clean.
 
 **Testing**
-- Test what can really break and would hurt: user files that must round-trip or load leniently (config, annotations, state, libraries, saved pages), default keybindings parsing, translations complete, page layout and cache bounds, selection and search, memory caps on renders, the HTML reader on real-world markup (Planalto), the typesetter's line breaking, update checksums.
+- Test what can really break and would hurt: user files that must round-trip or load leniently (config, annotations, state, saved pages), default keybindings parsing, translations complete, page layout and cache bounds, selection and search, memory caps on renders, the HTML reader on real-world markup (Planalto), the typesetter's line breaking, update checksums.
 - Don't test the trivial: formatting helpers, getters, enum-to-string tables, one-line wrappers, or what another test already covers. A test earns its place like a feature does; fewer, sharper tests keep CI fast.
 - Keep logic pure so tests need no window or PDFium. Tests that need PDFium skip gracefully when the library is missing.
 - Small fixture PDFs go in `tests/fixtures/` (only freely licensed, tiny files).
