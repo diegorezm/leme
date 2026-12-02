@@ -1,7 +1,6 @@
 //! CLI execution: headless subcommands, stdin buffering, Unix detaching,
 //! and clean signal shutdown.
 
-use std::ffi::OsString;
 use std::fs;
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
@@ -117,6 +116,7 @@ fn prune_old_stdin(dir: &Path) {
 /// should exit immediately.
 #[cfg(unix)]
 pub fn maybe_detach(opts: &OpenOptions, req: &LaunchRequest) -> Result<bool, String> {
+    use std::ffi::OsString;
     use std::io::IsTerminal;
     use std::os::unix::process::CommandExt;
     use std::process::{Command as Process, Stdio};
