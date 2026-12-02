@@ -169,8 +169,10 @@ impl App {
             }
             Action::ExportNotes => self.export_notes(window),
             Action::CheckForUpdates => {
-                window.set_status(tr("Checking for updates…").into());
-                crate::check_for_update(window, true);
+                if !self.updating {
+                    window.set_status(tr("Checking for updates…").into());
+                    crate::check_for_update(window, true);
+                }
             }
             Action::ReloadConfig => {
                 self.reload_config(window);

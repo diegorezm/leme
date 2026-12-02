@@ -5,7 +5,7 @@ How to install, use, customize, and build leme. For an overview, see the [README
 ## Install
 
 - **Windows:** Download `leme-<version>-setup.exe` (installs per user, no admin needed, optionally adds Leme to "Open with" for PDFs) or the portable `.zip` from [Releases](https://github.com/diegorezm/leme/releases).
-- **Linux (x86_64):** Download `leme-<version>-linux-x64.tar.gz` from [Releases](https://github.com/diegorezm/leme/releases), extract it, and run `./install.sh` (installs into `~/.local`, adds the desktop entry, PDF "Open with", `leme(1)` man page, and bash/zsh/fish completions; set `PREFIX=...` to change the target, or run `./install.sh --uninstall` to remove it).
+- **Linux (x86_64):** Download `leme-<version>-linux-x64.tar.gz` from [Releases](https://github.com/diegorezm/leme/releases), extract it, and run `./install.sh` (installs into `~/.local`, adds the desktop entry, PDF "Open with", `leme(1)` man page, and bash/zsh/fish completions; set `PREFIX=...` to change the target, or run `./install.sh --uninstall` to remove it). Copies installed into a user-writable `PREFIX` can update themselves from the update prompt or palette (*Check for updates*); system-wide or source builds open the release page instead.
 
 ## Command line
 

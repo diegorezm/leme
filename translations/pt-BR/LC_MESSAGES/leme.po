@@ -245,6 +245,9 @@ msgstr "Importante"
 msgid "In Anki: File › Import. The note becomes the front, the quote the back."
 msgstr "No Anki: Arquivo › Importar. A nota vira a frente; o trecho, o verso."
 
+msgid "Installing Leme {}…"
+msgstr "Instalando o Leme {}…"
+
 msgid "Interface"
 msgstr "Interface"
 

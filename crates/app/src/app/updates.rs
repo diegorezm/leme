@@ -46,10 +46,14 @@ impl App {
         };
         match action {
             "install" if update::installed() => {
+                if self.updating {
+                    return;
+                }
+                self.updating = true;
                 window.set_status(trf("Downloading Leme {}…", &[&release.version]).into());
-                crate::download_update(window, release);
+                crate::install_update(window, release);
             }
-            // A portable copy: let the user fetch the new zip.
+            // A portable or unmanaged copy: let the user fetch the release.
             "install" => update::open_page(&release),
             "skip" => {
                 if let Err(err) = update::skip(&release) {
@@ -61,10 +65,10 @@ impl App {
         }
     }
 
-    pub fn update_downloaded(&mut self, window: &AppWindow, result: Result<PathBuf, String>) {
-        let result = result.and_then(|path| update::install(&path).map_err(|e| e.to_string()));
+    pub fn update_installed(&mut self, window: &AppWindow, result: Result<(), String>) {
+        self.updating = false;
         match result {
-            // The installer replaces the running exe; get out of its way.
+            // The updater replaces the binary and relaunches Leme once we exit.
             Ok(()) => {
                 let _ = slint::quit_event_loop();
             }

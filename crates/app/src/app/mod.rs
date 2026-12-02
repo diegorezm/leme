@@ -113,8 +113,10 @@ pub struct App {
     session_items: Rc<VecModel<RecentItem>>,
     /// What the name prompt is asking for.
     prompt: Option<Prompt>,
-    /// A newer release, while its prompt is open or it downloads.
+    /// A newer release, while its prompt is open.
     update: Option<update::Release>,
+    /// An update is currently being downloaded or installed.
+    updating: bool,
 
     study: StudyLog,
     clock: Clock,
@@ -192,6 +194,7 @@ impl App {
             session_items,
             prompt: None,
             update: None,
+            updating: false,
             study: StudyLog::load(),
             clock: Clock::default(),
             study_save: slint::Timer::default(),

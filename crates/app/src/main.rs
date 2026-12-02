@@ -99,14 +99,25 @@ pub fn load_page(window: &AppWindow, source: web::Source, saved: Option<Vec<u8>>
     });
 }
 
-/// Downloads a release's installer off the UI thread.
-pub fn download_update(window: &AppWindow, release: update::Release) {
+/// Downloads and installs a release off the UI thread.
+pub fn install_update(window: &AppWindow, release: update::Release) {
     let weak = window.as_weak();
     std::thread::spawn(move || {
-        let result = update::download(&release).map_err(|err| err.to_string());
+        let result = update::download(&release)
+            .and_then(|path| {
+                let weak_status = weak.clone();
+                let version = release.version.clone();
+                let _ = slint::invoke_from_event_loop(move || {
+                    if let Some(win) = weak_status.upgrade() {
+                        win.set_status(i18n::trf("Installing Leme {}…", &[&version]).into());
+                    }
+                });
+                update::install(&path)
+            })
+            .map_err(|err| err.to_string());
         let _ = slint::invoke_from_event_loop(move || {
             if let Some(win) = weak.upgrade() {
-                with_app(|app| app.update_downloaded(&win, result));
+                with_app(|app| app.update_installed(&win, result));
             }
         });
     });

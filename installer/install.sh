@@ -85,8 +85,16 @@ done
 mkdir -p "$lib_dir" "$bin_dir" "$apps_dir" "$icon_dir"
 
 # Keep libpdfium.so next to the binary: Leme resolves current_exe() and loads it there.
-install -m755 "$bin_src" "$lib_dir/leme"
-install -m755 "$pdfium_src" "$lib_dir/libpdfium.so"
+# Stage and rename atomically so updating a running Leme never truncates its mapped files.
+cleanup() {
+    rm -f "$lib_dir/.leme.new" "$lib_dir/.libpdfium.so.new"
+}
+trap cleanup EXIT
+
+install -m755 "$bin_src" "$lib_dir/.leme.new"
+install -m755 "$pdfium_src" "$lib_dir/.libpdfium.so.new"
+mv -f "$lib_dir/.leme.new" "$lib_dir/leme"
+mv -f "$lib_dir/.libpdfium.so.new" "$lib_dir/libpdfium.so"
 ln -sf "$lib_dir/leme" "$bin_dir/leme"
 
 install -m644 "$icon_src" "$icon_dir/leme.svg"
