@@ -2,6 +2,12 @@
 
 All notable changes to Leme (called dpdf until 1.1.0). Versions follow [Semantic Versioning](https://semver.org/).
 
+## 2.4.0 — 2026-12-02
+
+### Added
+
+- **Linux auto-updater**: copies installed via `install.sh` into a user-writable `PREFIX` (such as `~/.local`) can now update in place from the update prompt or command palette (*Check for updates*). Leme downloads `leme-<version>-linux-x64.tar.gz`, verifies its SHA-256 against `SHA256SUMS.txt`, validates the new binary, installs it atomically via `install.sh`, and relaunches cleanly after saving state and closing its socket.
+
 ## 2.3.0 — 2026-11-29
 
 ### Added
